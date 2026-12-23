@@ -1,0 +1,135 @@
+#!/bin/bash
+set -euo pipefail
+
+REPO="${REPO:-/mnt/homelab-scripts}"
+CONFIG="${CONFIG:-/etc/homelab/script-sync.conf}"
+LOCK_FILE="${LOCK_FILE:-/run/lock/homelab-script-sync.lock}"
+
+log() {
+    echo "$(date -Iseconds) homelab-script-sync: $*"
+}
+
+validate() {
+    case "$1" in
+        *.sh) bash -n "$2" ;;
+        *.py)
+            python3 -c 'import sys; p=sys.argv[1]; compile(open(p,"rb").read(),p,"exec")' "$2"
+            ;;
+        *)
+            log "Unsupported script type: $1"
+            return 1
+            ;;
+    esac
+}
+
+exec 9>"$LOCK_FILE"
+flock -n 9 || exit 0
+
+if ! timeout 20s stat "$REPO/." >/dev/null 2>&1; then
+    log "Repository unavailable; keeping local scripts"
+    exit 1
+fi
+
+EXPECTED_SERVER="${EXPECTED_SERVER:?Set EXPECTED_SERVER to the NFS server IPv4 address}"
+EXPECTED_EXPORT="${EXPECTED_EXPORT:?Set EXPECTED_EXPORT to the NFS export path}"
+REQUIRE_RO="${REQUIRE_RO:-1}"
+
+if ! python3 - "$REPO" "$EXPECTED_SERVER" "$EXPECTED_EXPORT" "$REQUIRE_RO" <<'PYMOUNT'
+import sys
+
+repo, server, export, require_ro = sys.argv[1:]
+
+with open("/proc/self/mountinfo") as f:
+    mounts = []
+    for line in f:
+        left, right = line.rstrip().split(" - ", 1)
+        fields = left.split()
+        fs = right.split()
+
+        if fields[4] == repo and fs[0] in ("nfs", "nfs4"):
+            mounts.append((fields, fs))
+
+if len(mounts) != 1:
+    sys.exit("Repository NFS mount missing or ambiguous")
+
+fields, fs = mounts[0]
+
+mount_options = set(fields[5].split(","))
+super_options = set(fs[2].split(","))
+source = fs[1]
+
+if source.partition(":")[2] != export:
+    sys.exit("Unexpected repository export: " + source)
+
+if "addr=" + server not in super_options:
+    sys.exit("Unexpected NFS server address")
+
+if require_ro == "1" and "ro" not in mount_options:
+    sys.exit("Repository must be mounted read-only")
+
+PYMOUNT
+then
+    log "Repository validation failed; synchronization aborted"
+    exit 1
+fi
+
+result=0
+
+while IFS='|' read -r source destination mode; do
+    [[ -z "$source" || "$source" == \#* ]] && continue
+
+    if [[ ! -f "$REPO/$source" ]]; then
+        log "Missing source: $source"
+        result=1
+        continue
+    fi
+
+    mkdir -p "$(dirname "$destination")"
+    tmp=$(mktemp "${destination}.new.XXXXXX")
+
+    if ! cp "$REPO/$source" "$tmp"; then
+        rm -f "$tmp"
+        result=1
+        continue
+    fi
+
+    if ! validate "$source" "$tmp"; then
+        log "Syntax validation failed: $source"
+        rm -f "$tmp"
+        result=1
+        continue
+    fi
+
+    if [[ -f "$destination" ]] &&
+        cmp -s "$tmp" "$destination"; then
+        rm -f "$tmp"
+        log "Unchanged: $destination"
+        continue
+    fi
+
+    if ! chown root:root "$tmp" ||
+        ! chmod "$mode" "$tmp"; then
+        rm -f "$tmp"
+        result=1
+        continue
+    fi
+
+    if [[ -f "$destination" ]]; then
+        if ! cp -a "$destination" "${destination}.previous"; then
+            rm -f "$tmp"
+            result=1
+            continue
+        fi
+    fi
+
+    if ! mv -fT "$tmp" "$destination"; then
+        rm -f "$tmp"
+        result=1
+        continue
+    fi
+
+    log "Updated: $destination"
+
+done < "$CONFIG"
+
+exit "$result"
