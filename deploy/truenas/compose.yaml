@@ -1,0 +1,30 @@
+services:
+  script-sync:
+    image: homelab-script-sync:1.0.2
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      SYNC_INTERVAL: "300"
+      EXPECTED_SERVER: "192.0.2.10"
+      EXPECTED_EXPORT: "/exports/scripts"
+      REQUIRE_RO: "1"
+    volumes:
+      - repository:/mnt/homelab-scripts:ro
+      - /root/homelab/scripts:/scripts:rw
+      - /root/homelab/config:/config:ro
+      - /root/homelab/state:/state:rw
+    network_mode: none
+volumes:
+  repository:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: "addr=192.0.2.10,ro,nfsvers=4.2,nosuid,nodev,noexec"
+      device: ":/exports/scripts"
