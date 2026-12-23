@@ -1,0 +1,10 @@
+[Unit]
+Description=Home Lab - Central script synchronization
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/homelab/script-sync.env
+ExecStart=/usr/local/sbin/homelab-script-sync
+TimeoutStartSec=90s
+Nice=10
