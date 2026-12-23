@@ -10,7 +10,7 @@ A trusted administrator publishes scripts to an NFS repository. Each host mainta
 
 See [installation](docs/installation.md), [security](docs/security.md), [rollback](docs/rollback.md) and [validation](docs/validation.md). Configure EXPECTED_SERVER and EXPECTED_EXPORT explicitly. Examples use documentation-only addresses and must be adapted.
 
-The public 1.0.2 source is derived from the eight-host deployment; private default server/export values were replaced by mandatory environment settings. The public variant has not yet been regression-tested.
+The public 1.0.2 source is derived from the eight-host deployment; private default server/export values were replaced by mandatory environment settings. The public variant was built and smoke-tested successfully on TrueNAS White on 23 December 2026 with explicit NFS identity settings and an empty mapping. The source diff confirmed only the two default settings changed.
 
 ## License
 
