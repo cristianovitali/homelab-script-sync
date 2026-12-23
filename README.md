@@ -15,3 +15,9 @@ The public 1.0.2 source is derived from the eight-host deployment; private defau
 ## License
 
 MIT — Cristiano Vitali.
+
+## Published container
+
+`docker pull ghcr.io/cristianovitali/homelab-script-sync:v1.0.2`
+
+GitHub Actions completed successfully and the image was pulled successfully on 23 December 2026. Registry digest: `sha256:a64734b4230ffa5ba0aba612e5cca97ec8a4dd5413fd35dadfc0e56237812ca3`. Anonymous access was not independently isolated from any existing Docker credentials.
