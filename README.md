@@ -12,6 +12,10 @@ See [installation](docs/installation.md), [security](docs/security.md), [rollbac
 
 The public 1.0.2 source is derived from the eight-host deployment; private default server/export values were replaced by mandatory environment settings. The public variant was built and smoke-tested successfully on TrueNAS White on 23 December 2026 with explicit NFS identity settings and an empty mapping. The source diff confirmed only the two default settings changed.
 
+## Operational validation — 24 December 2026
+
+A real script update was distributed automatically by the existing timers to four Proxmox VE/PBS consumers in 64–264 seconds. All four resulting checksums matched; no update errors were observed. This validates unattended distribution in the deployed private variant, not a new public release.
+
 ## License
 
 MIT — Cristiano Vitali.
